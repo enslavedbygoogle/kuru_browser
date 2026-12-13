@@ -1,0 +1,30 @@
+[package]
+name = "kuru-engine"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "kuru-engine-host"
+path = "src/bin/kuru_engine_host.rs"
+
+[dependencies]
+kuru-core = { workspace = true }
+kuru-net = { workspace = true }
+kuru-sandbox = { workspace = true }
+kuru-store = { workspace = true }
+servo = { workspace = true }
+servo-net = "0.8.0"
+servo-script = "0.8.0"
+winit = { workspace = true }
+euclid = "0.22"
+serde = { workspace = true }
+serde_json = { workspace = true }
+rustls = { workspace = true, features = ["aws-lc-rs"] }
+tokio = { workspace = true }
+thiserror = { workspace = true }
+tracing = { workspace = true }
+tracing-subscriber = "0.3.19"
+url = { workspace = true }
+
+

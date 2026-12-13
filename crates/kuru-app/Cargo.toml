@@ -1,0 +1,31 @@
+[package]
+name = "kuru-app"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "kuru"
+path = "src/main.rs"
+
+[dependencies]
+kuru-core = { workspace = true }
+kuru-tokens = { workspace = true }
+kuru-store = { workspace = true }
+kuru-ui = { workspace = true }
+iced = { workspace = true }
+kuru-net = { workspace = true }
+kuru-media = { workspace = true }
+kuru-sandbox = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+mimalloc = { workspace = true }
+libmimalloc-sys = { workspace = true }
+windows-sys = { workspace = true }
+tokio = { workspace = true }
+rustls = { workspace = true, features = ["aws-lc-rs"] }
+tracing = { workspace = true }
+tracing-subscriber = { workspace = true }
+
+[build-dependencies]
+winresource = { workspace = true }

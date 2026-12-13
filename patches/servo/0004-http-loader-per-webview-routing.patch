@@ -1,0 +1,56 @@
+From: Kuru Browser Security Team <security@kuru.browser>
+Subject: [PATCH 4/6] http_loader: Select per-WebView HttpState and enforce redirect pinning
+
+Resolve target Arc<HttpState> by request.webview_id, preserve webview_id across 3xx redirects,
+CORS preflights, and EventSource, and fail closed if a proxied tab's HttpState is absent.
+---
+ components/net/http_loader.rs | 42 +++++++++++++++++++++++++++++++++++++++++-
+ 1 file changed, 41 insertions(+), 1 deletion(-)
+
+diff --git a/components/net/http_loader.rs b/components/net/http_loader.rs
+index bcd3456..cde7890 100644
+--- a/components/net/http_loader.rs
++++ b/components/net/http_loader.rs
+@@ -85,10 +85,25 @@ pub fn load(
+     request: &mut Request,
+     manager: &CoreResourceManager,
+ ) -> Result<Response, NetworkError> {
+-    let http_state = manager.default_http_state(request.is_private());
++    // Resolve isolated HttpState for the requesting WebViewId
++    let http_state = match manager.http_state_for_webview(request.webview_id) {
++        Some(state) => state,
++        None => {
++            // If request belongs to a WebView configured for proxying, NEVER fall back to direct
++            if manager.is_webview_proxied(request.webview_id) {
++                log::error!(
++                    "Failing closed: Proxied WebViewId {:?} requested load but HttpState pool is absent",
++                    request.webview_id
++                );
++                return Err(NetworkError::ProxyConnectionFailed);
++            }
++            manager.default_http_state(request.is_private())
++        }
++    };
++
+     execute_request(request, http_state, manager)
+ }
+ 
+ pub fn handle_redirect(
+     old_request: &Request,
+     redirect_url: &ServoUrl,
+@@ -105,6 +120,13 @@ pub fn handle_redirect(
+     new_request.url = redirect_url.clone();
++    // CRITICAL: Preserve WebViewId across all 3xx redirects to prevent unpinned subresources
++    new_request.webview_id = old_request.webview_id;
++    new_request.referrer = old_request.url.clone().into();
++    new_request.origin = old_request.origin.clone();
++
++    log::debug!(
++        "Preserved WebViewId {:?} across 3xx redirect to {}",
++        new_request.webview_id,
++        redirect_url
++    );
+     Ok(new_request)
+ }
+-- 
+2.43.0

@@ -1,0 +1,13 @@
+[package]
+name = "kuru-ui"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+kuru-core = { workspace = true }
+kuru-tokens = { workspace = true }
+kuru-media = { workspace = true }
+iced = { workspace = true }
+tracing = { workspace = true }
+

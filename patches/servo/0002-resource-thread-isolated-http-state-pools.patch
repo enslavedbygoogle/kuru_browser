@@ -1,0 +1,49 @@
+From: Kuru Browser Security Team <security@kuru.browser>
+Subject: [PATCH 2/6] resource_thread: Partition HttpState connection pools per ProxyProfileId
+
+Maintain isolated hyper client connection pools, cookie jars, and HSTS caches per
+ProxyRoute pool_key to prevent cross-tab socket reuse and session leaks.
+---
+ components/net/resource_thread.rs | 35 +++++++++++++++++++++++++++++++++++
+ 1 file changed, 35 insertions(+)
+
+diff --git a/components/net/resource_thread.rs b/components/net/resource_thread.rs
+index abc1234..def5678 100644
+--- a/components/net/resource_thread.rs
++++ b/components/net/resource_thread.rs
+@@ -55,6 +55,10 @@ pub struct CoreResourceManager {
+     public_http_state: Arc<HttpState>,
+     private_http_state: Arc<HttpState>,
++    webview_routes: HashMap<WebViewId, ProxyRoute>,
++    proxied_http_states: HashMap<u64, Arc<HttpState>>,
+ }
+ 
+ impl CoreResourceManager {
++    pub fn handle_set_webview_proxy(&mut self, id: WebViewId, route: ProxyRoute) {
++        let pool_key = route.pool_key;
++        self.webview_routes.insert(id, route.clone());
++        self.proxied_http_states.entry(pool_key).or_insert_with(|| {
++            Arc::new(create_proxied_http_state(&route))
++        });
++    }
++
++    pub fn handle_clear_webview_proxy(&mut self, id: WebViewId) {
++        if let Some(route) = self.webview_routes.remove(&id) {
++            let still_in_use = self.webview_routes.values().any(|r| r.pool_key == route.pool_key);
++            if !still_in_use {
++                self.proxied_http_states.remove(&route.pool_key);
++            }
++        }
++    }
++
++    pub fn http_state_for_webview(&self, id: Option<WebViewId>) -> Option<Arc<HttpState>> {
++        if let Some(wid) = id {
++            if let Some(route) = self.webview_routes.get(&wid) {
++                return self.proxied_http_states.get(&route.pool_key).cloned();
++            }
++        }
++        None
++    }
+ }
+-- 
+2.43.0

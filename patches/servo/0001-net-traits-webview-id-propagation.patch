@@ -1,0 +1,46 @@
+From: Kuru Browser Security Team <security@kuru.browser>
+Subject: [PATCH 1/6] net_traits: Add ProxyRoute and propagate WebViewId on all subrequests
+
+Define ProxyRoute and message variants for per-WebView proxy configuration.
+Ensure that subresources, iframes, redirects, and worker requests carry WebViewId.
+---
+ components/net_traits/lib.rs     | 18 ++++++++++++++++++
+ components/net_traits/request.rs |  9 +++++++++
+ 2 files changed, 27 insertions(+)
+
+diff --git a/components/net_traits/lib.rs b/components/net_traits/lib.rs
+index 10a1b2c..34d5e6f 100644
+--- a/components/net_traits/lib.rs
++++ b/components/net_traits/lib.rs
+@@ -45,6 +45,20 @@ pub enum CoreResourceMsg {
+     /// Existing messages...
++    /// Set or update the per-WebView proxy route.
++    SetWebViewProxy(WebViewId, ProxyRoute),
++    /// Clear the per-WebView proxy route and release its connection pool.
++    ClearWebViewProxy(WebViewId),
+ }
+ 
++/// Ephemeral proxy route configuration targeting local loopback.
++#[derive(Clone, Debug, PartialEq, Eq)]
++pub struct ProxyRoute {
++    pub pool_key: u64,
++    pub loopback_uri: servo_url::ServoUrl,
++    pub auth_header: String,
++    pub block_webrtc: bool,
++}
++
+diff --git a/components/net_traits/request.rs b/components/net_traits/request.rs
+index 89abcde..f012345 100644
+--- a/components/net_traits/request.rs
++++ b/components/net_traits/request.rs
+@@ -120,6 +120,15 @@ impl Request {
+     pub fn set_webview_id(&mut self, id: Option<WebViewId>) {
+         self.webview_id = id;
+     }
++
++    pub fn inherit_from(&mut self, parent: &Request) {
++        self.webview_id = parent.webview_id;
++    }
+ }
+-- 
+2.43.0

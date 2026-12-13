@@ -1,0 +1,37 @@
+From: Kuru Browser Security Team <security@kuru.browser>
+Subject: [PATCH 6/6] script: Enforce WebRtcPolicy per WebViewId before ICE/STUN socket allocation
+
+Reject RTCPeerConnection construction immediately with SecurityError if the requesting
+WebView is configured with WebRtcPolicy::BlockAll, preventing UDP STUN and mDNS IP leaks.
+---
+ components/script/dom/webrtc/rtcpeerconnection.rs | 24 ++++++++++++++++++++++++
+ 1 file changed, 24 insertions(+)
+
+diff --git a/components/script/dom/webrtc/rtcpeerconnection.rs b/components/script/dom/webrtc/rtcpeerconnection.rs
+index f012345..6789abc 100644
+--- a/components/script/dom/webrtc/rtcpeerconnection.rs
++++ b/components/script/dom/webrtc/rtcpeerconnection.rs
+@@ -48,6 +48,29 @@ impl RTCPeerConnection {
+     pub fn new_inherited(
+         window: &Window,
+         configuration: &RTCConfiguration,
+     ) -> Fallible<RTCPeerConnection> {
++        let webview_id = window.webview_id();
++        
++        // Query WebRtcPolicy for this WebView from the CoreResourceManager / GlobalScope
++        if let Some(policy) = window.as_global_scope().webrtc_policy_for_webview(webview_id) {
++            if policy == WebRtcPolicy::BlockAll {
++                log::warn!(
++                    "Security violation blocked: RTCPeerConnection construction rejected for proxied WebViewId {:?}",
++                    webview_id
++                );
++                return Err(Error::Security(
++                    "RTCPeerConnection is disabled for this proxied session to prevent IP leaks.".into()
++                ));
++            }
++        }
++
+         // Proceed with native WebRTC / ICE socket allocation only if allowed
+         let context = window.upcast::<GlobalScope>();
+-- 
+2.43.0

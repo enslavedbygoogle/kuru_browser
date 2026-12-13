@@ -1,0 +1,15 @@
+[package]
+name = "kuru-store"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+kuru-core = { workspace = true }
+rusqlite = { workspace = true, features = ["bundled"] }
+redb = { workspace = true }
+serde = { workspace = true, features = ["derive"] }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+rkyv = { workspace = true }
+memmap2 = { workspace = true }

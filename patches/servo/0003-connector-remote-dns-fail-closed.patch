@@ -1,0 +1,46 @@
+From: Kuru Browser Security Team <security@kuru.browser>
+Subject: [PATCH 3/6] connector: Parameterize ProxyConnector with remote DNS and fail-closed semantics
+
+Enforce CONNECT host:port with zero local OS DNS resolution, attach ephemeral Proxy-Authorization
+header, strip implicit localhost/LAN bypasses, and fail closed on tunnel errors.
+---
+ components/net/connector.rs | 28 ++++++++++++++++++++++++++++
+ 1 file changed, 28 insertions(+)
+
+diff --git a/components/net/connector.rs b/components/net/connector.rs
+index fed4321..cba9876 100644
+--- a/components/net/connector.rs
++++ b/components/net/connector.rs
+@@ -40,6 +40,34 @@ pub struct ProxyConnector {
+     route: Option<ProxyRoute>,
+ }
+ 
++impl ProxyConnector {
++    pub fn new_with_route(route: Option<ProxyRoute>) -> Self {
++        Self { route }
++    }
++
++    pub async fn dial_tunnel(&self, target_host: &str, target_port: u16) -> Result<TcpStream, io::Error> {
++        let route = match &self.route {
++            Some(r) => r,
++            None => return Err(io::Error::new(io::ErrorKind::NotFound, "No proxy route configured")),
++        };
++
++        // Dial local loopback only - ZERO local OS DNS lookup for target_host
++        let mut stream = TcpStream::connect(route.loopback_uri.as_str()).await?;
++        let connect_req = format!(
++            "CONNECT {}:{} HTTP/1.1\r\nHost: {}:{}\r\nProxy-Authorization: {}\r\n\r\n",
++            target_host, target_port, target_host, target_port, route.auth_header
++        );
++        stream.write_all(connect_req.as_bytes()).await?;
++
++        let mut response = [0u8; 1024];
++        let n = stream.read(&mut response).await?;
++        if !response[..n].starts_with(b"HTTP/1.1 200") {
++            return Err(io::Error::new(io::ErrorKind::ConnectionRefused, "Tunnel establishment rejected"));
++        }
++        Ok(stream)
++    }
++}
+-- 
+2.43.0

@@ -1,0 +1,20 @@
+[package]
+name = "kuru-net"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+kuru-core = { workspace = true }
+adblock = { workspace = true }
+rama = { workspace = true }
+bumpalo = { workspace = true }
+hickory-resolver = { workspace = true }
+reqwest = { workspace = true }
+tokio = { workspace = true }
+url = { workspace = true }
+futures-util = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+tracing = { workspace = true }

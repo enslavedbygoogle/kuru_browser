@@ -1,0 +1,13 @@
+[build]
+target-dir = "D:/antigravity_project/apps/kuru_browser/assets/target"
+target = "x86_64-pc-windows-msvc"
+
+[target.x86_64-pc-windows-msvc]
+# Use LLVM rust-lld for faster, lower-memory Windows linking.
+linker = "rust-lld"
+# No +avx2 (safe for all x86_64 Windows PCs; codecs/JS use runtime SIMD dispatch).
+rustflags = [
+    "-C", "control-flow-guard=yes",
+    "-C", "link-arg=/DYNAMICBASE",
+    "-C", "link-arg=/HIGHENTROPYVA",
+]

@@ -1,0 +1,11 @@
+[package]
+name = "kuru-tokens"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+kuru-core = { workspace = true }
+resvg = { workspace = true }
+tiny-skia = { workspace = true }
+thiserror = { workspace = true }

@@ -1,0 +1,11 @@
+[package]
+name = "kuru-sandbox"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+kuru-core = { workspace = true }
+windows = { workspace = true }
+windows-sys = { workspace = true }
+thiserror = { workspace = true }

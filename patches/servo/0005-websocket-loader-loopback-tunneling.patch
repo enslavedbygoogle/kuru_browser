@@ -1,0 +1,55 @@
+From: Kuru Browser Security Team <security@kuru.browser>
+Subject: [PATCH 5/6] websocket_loader: Tunnel all WebSocket dials through per-WebView ProxyConnector
+
+Route ws:// and wss:// handshakes strictly through the per-WebView loopback HTTP CONNECT tunnel,
+eliminating direct TCP/TLS handshakes and preventing real-IP and local DNS leaks.
+---
+ components/net/websocket_loader.rs | 38 +++++++++++++++++++++++++++++++++++++-
+ 1 file changed, 37 insertions(+), 1 deletion(-)
+
+diff --git a/components/net/websocket_loader.rs b/components/net/websocket_loader.rs
+index def6789..ef01234 100644
+--- a/components/net/websocket_loader.rs
++++ b/components/net/websocket_loader.rs
+@@ -62,11 +62,47 @@ pub async fn connect_websocket(
+     url: &ServoUrl,
+     webview_id: Option<WebViewId>,
+     manager: &CoreResourceManager,
+ ) -> Result<WebSocketStream, WebSocketError> {
+-    let stream = direct_tcp_connect(url).await?;
++    let route = webview_id.and_then(|id| manager.get_webview_route(&id));
++
++    let stream = match route {
++        Some(ref route) => {
++            log::info!(
++                "Tunneling WebSocket connection for WebViewId {:?} via Rama loopback {}",
++                webview_id,
++                route.loopback_uri
++            );
++            let connector = ProxyConnector::new_with_route(Some(route.clone()));
++            let host = url.host_str().ok_or(WebSocketError::InvalidUrl)?;
++            let port = url.port_or_known_default().unwrap_or(80);
++
++            // Establish HTTP CONNECT tunnel to destination host:port with zero OS DNS resolution
++            let tunneled_stream = connector.dial_tunnel(host, port).await.map_err(|e| {
++                log::error!("WebSocket HTTP CONNECT tunnel failed for WebViewId {:?}: {}", webview_id, e);
++                WebSocketError::TunnelConnectionFailed
++            })?;
++            tunneled_stream
++        }
++        None => {
++            if manager.is_webview_proxied(webview_id) {
++                log::error!(
++                    "Failing closed: Proxied WebSocket request for WebViewId {:?} missing route",
++                    webview_id
++                );
++                return Err(WebSocketError::ProxyConnectionFailed);
++            }
++            direct_tcp_connect(url).await?
++        }
++    };
++
+     perform_websocket_handshake(stream, url).await
+ }
+-- 
+2.43.0

@@ -1,0 +1,13 @@
+[package]
+name = "kuru-media"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+kuru-core = { workspace = true }
+hayro = { workspace = true }
+zune-image = { workspace = true }
+zune-core = { workspace = true }
+thiserror = { workspace = true }
+windows-sys = { workspace = true }
